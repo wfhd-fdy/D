@@ -1,167 +1,175 @@
 (() => {
-  const searchForm = document.getElementById("search-form");
-  const searchInput = document.getElementById("search-input");
-  const scene = document.getElementById("drive-scene");
-  const car = document.querySelector(".scene-car");
-  const carState = document.getElementById("car-state");
-  const carSearch = document.getElementById("car-search");
-  const submitButton = searchForm.querySelector(".search-submit");
-  const toast = document.getElementById("toast");
-  let toastTimer;
+  const API_BASE = "https://api.open-meteo.com/v1/forecast";
+  const GEOCODING_BASE = "https://geocoding-api.open-meteo.com/v1/search";
+  const form = document.getElementById("search-form");
+  const input = document.getElementById("city-input");
+  const status = document.getElementById("status-message");
+  const content = document.getElementById("weather-content");
+  const unitButton = document.getElementById("unit-button");
+  let isFahrenheit = false;
+  let latestWeather = null;
 
-  carState.checked = false;
-
-  function showToast(message) {
-    toast.textContent = message;
-    toast.classList.add("is-visible");
-    window.clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => toast.classList.remove("is-visible"), 2400);
-  }
-
-  car.addEventListener("click", (event) => {
-    if (event.target.closest("#car-search")) return;
-    carState.checked = !carState.checked;
-  });
-
-  carSearch.addEventListener("click", () => {
-    searchInput.focus({ preventScroll: true });
-  });
-
-  searchForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const query = searchInput.value.trim();
-
-    if (!query) {
-      searchInput.focus();
-      showToast("اكتب كلمة للبحث أو عنوان موقع أولاً.");
-      return;
-    }
-
-    let destination;
-    try {
-      const candidate = /^https?:\/\//i.test(query) ? query : `https://${query}`;
-      const url = new URL(candidate);
-      destination = ["http:", "https:"].includes(url.protocol) && url.hostname.includes(".")
-        ? url.href
-        : null;
-    } catch {
-      destination = null;
-    }
-
-    if (!destination) {
-      destination = `https://search.brave.com/search?q=${encodeURIComponent(query)}`;
-    }
-
-    scene.classList.add("is-driving");
-    searchForm.classList.add("is-searching");
-    submitButton.disabled = true;
-    window.setTimeout(() => window.location.assign(destination), 850);
-  });
-  // ==========================================
-  // أضف كود الإعدادات هنا قبل نهاية الملف مباشرة
-  // ==========================================
-  const NOVA_SETTINGS_KEY = "nova_settings_v1";
-  const defaultSettings = {
-    darkMode: true,
-    searchEngine: "https://brave.com",
-    items: [],
+  const weatherTypes = {
+    0: ["سماء صافية", "☀️"], 1: ["غالبًا صافٍ", "🌤️"], 2: ["غائم جزئيًا", "⛅"], 3: ["غائم", "☁️"],
+    45: ["ضباب", "🌫️"], 48: ["ضباب متجمد", "🌫️"], 51: ["رذاذ خفيف", "🌦️"], 53: ["رذاذ", "🌦️"], 55: ["رذاذ كثيف", "🌧️"],
+    56: ["رذاذ متجمد خفيف", "🌧️"], 57: ["رذاذ متجمد كثيف", "🌧️"], 61: ["مطر خفيف", "🌦️"], 63: ["مطر", "🌧️"], 65: ["مطر غزير", "🌧️"],
+    66: ["مطر متجمد خفيف", "🌧️"], 67: ["مطر متجمد غزير", "🌧️"], 71: ["ثلوج خفيفة", "🌨️"], 73: ["تساقط ثلوج", "🌨️"], 75: ["ثلوج كثيفة", "❄️"],
+    77: ["حبيبات ثلجية", "🌨️"], 80: ["زخات مطر خفيفة", "🌦️"], 81: ["زخات مطر", "🌧️"], 82: ["زخات مطر غزيرة", "⛈️"], 85: ["زخات ثلجية", "🌨️"], 86: ["زخات ثلجية كثيفة", "❄️"],
+    orm: ["عاصفة رعدية", "⛈️"], 95: ["عاصفة رعدية", "⛈️"], 96: ["عاصفة رعدية مع بَرَد", "⛈️"], 99: ["عاصفة رعدية مع بَرَد كثيف", "⛈️"]
   };
 
-  let appSettings = JSON.parse(localStorage.getItem(NOVA_SETTINGS_KEY)) || { ...defaultSettings };
-
-  function saveSettings() {
-    localStorage.setItem(NOVA_SETTINGS_KEY, JSON.stringify(appSettings));
+  function weatherFor(code) {
+    return weatherTypes[code] || ["حالة جوية غير معروفة", "🌡️"];
   }
 
-  // عناصر قائمة الثلاث خطوط
-  const openMenuBtn = document.getElementById("openMenuBtn");
-  const closeMenuBtn = document.getElementById("closeMenuBtn");
-  const settingsDrawer = document.getElementById("settingsDrawer");
-  const overlay = document.getElementById("overlay");
-
-  function toggleMenu(open) {
-    settingsDrawer?.classList.toggle("open", open);
-    overlay?.classList.toggle("active", open);
+  function temperature(value) {
+    if (!Number.isFinite(value)) return "—";
+    const converted = isFahrenheit ? (value * 9) / 5 + 32 : value;
+    return `${Math.round(converted)}°${isFahrenheit ? "F" : "C"}`;
   }
 
-  openMenuBtn?.addEventListener("click", () => toggleMenu(true));
-  closeMenuBtn?.addEventListener("click", () => toggleMenu(false));
-  overlay?.addEventListener("click", () => toggleMenu(false));
-
-  // التحكم في الوضع الليلي (fi-rr-sparkles)
-  const darkModeToggle = document.getElementById("darkModeToggle");
-  if (darkModeToggle) {
-    darkModeToggle.checked = appSettings.darkMode;
-    document.body.classList.toggle("dark", appSettings.darkMode);
-
-    darkModeToggle.addEventListener("change", () => {
-      appSettings.darkMode = darkModeToggle.checked;
-      document.body.classList.toggle("dark", appSettings.darkMode);
-      saveSettings();
-      if (typeof showToast === "function") showToast("تم تحديث المظهر");
-    });
+  function showStatus(message, isError = false) {
+    status.textContent = message;
+    status.classList.toggle("error", isError);
+    status.hidden = false;
+    content.hidden = true;
+    content.setAttribute("aria-busy", "true");
   }
 
-  // تنظيف البيانات بالكامل (fi-ts-database-cleaning)
-  document.getElementById("cleanDbBtn")?.addEventListener("click", () => {
-    if (!confirm("مسح جميع الإعدادات والبيانات المحفوظة؟")) return;
-    localStorage.removeItem(NOVA_SETTINGS_KEY);
-    appSettings = { ...defaultSettings };
-    if (typeof showToast === "function") showToast("تم تنظيف البيانات بنجاح");
-  });
-  // عرض وإضافة وحذف المهام (fi-br-add & fi-br-trash)
-  const itemsList = document.getElementById("itemsList");
-  const newItemInput = document.getElementById("newItemInput");
-
-  function renderItems() {
-    if (!itemsList) return;
-    itemsList.innerHTML = "";
-    (appSettings.items || []).forEach((text, index) => {
-      const li = document.createElement("li");
-      li.innerHTML = `<span>${text}</span><button type="button" class="delete-btn" data-index="${index}"><i class="fi fi-br-trash"></i></button>`;
-      itemsList.appendChild(li);
-    });
+  function showDashboard() {
+    status.hidden = true;
+    content.hidden = false;
+    content.setAttribute("aria-busy", "false");
   }
-  renderItems();
 
-  document.getElementById("addItemBtn")?.addEventListener("click", () => {
-    const val = newItemInput?.value.trim();
-    if (!val) return;
-    appSettings.items.push(val);
-    saveSettings();
-    newItemInput.value = "";
-    renderItems();
-    if (typeof showToast === "function") showToast("تمت الإضافة");
+  async function getJson(url) {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("تعذر الاتصال بخدمة الطقس. حاول مرة أخرى.");
+    return response.json();
+  }
+
+  async function searchCity(query) {
+    const params = new URLSearchParams({ name: query, count: "1", language: "ar", format: "json" });
+    const data = await getJson(`${GEOCODING_BASE}?${params}`);
+    if (!data.results?.length) throw new Error("لم نعثر على هذه المدينة. تحقق من الاسم وحاول مجددًا.");
+    return data.results[0];
+  }
+
+  async function loadWeather(place) {
+    showStatus("جارٍ جلب بيانات الطقس...");
+    try {
+      const params = new URLSearchParams({
+        latitude: place.latitude,
+        longitude: place.longitude,
+        current: "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m",
+        hourly: "temperature_2m,precipitation_probability,weather_code",
+        daily: "weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset",
+        timezone: "auto",
+        forecast_days: "5"
+      });
+      const data = await getJson(`${API_BASE}?${params}`);
+      latestWeather = { place, data };
+      renderWeather();
+    } catch (error) {
+      showStatus(error.message || "حدث خطأ أثناء تحميل بيانات الطقس.", true);
+    }
+  }
+
+  function formatTime(value, options = { hour: "numeric", minute: "2-digit" }) {
+    if (!value) return "—";
+    return new Intl.DateTimeFormat("ar", { ...options, timeZone: latestWeather?.data?.timezone }).format(new Date(value));
+  }
+
+  function renderWeather() {
+    if (!latestWeather) return;
+    const { place, data } = latestWeather;
+    const current = data.current;
+    const [condition, icon] = weatherFor(current.weather_code);
+    document.getElementById("city-name").textContent = place.name;
+    document.getElementById("location-detail").textContent = [place.admin1, place.country].filter(Boolean).join("، ");
+    document.getElementById("current-temperature").textContent = temperature(current.temperature_2m).replace(/[°CF]/g, "");
+    document.getElementById("current-unit").textContent = isFahrenheit ? "°F" : "°C";
+    document.getElementById("current-condition").textContent = condition;
+    document.getElementById("current-icon").textContent = icon;
+    document.getElementById("feels-like").textContent = temperature(current.apparent_temperature);
+    document.getElementById("humidity").textContent = `${current.relative_humidity_2m}%`;
+    document.getElementById("wind").textContent = `${Math.round(current.wind_speed_10m)} كم/س`;
+    document.getElementById("precipitation").textContent = `${current.precipitation} مم`;
+    document.getElementById("updated-time").textContent = `آخر تحديث ${formatTime(current.time)}`;
+    document.getElementById("sunrise").textContent = formatTime(data.daily.sunrise[0]);
+    document.getElementById("sunset").textContent = formatTime(data.daily.sunset[0]);
+    renderHourly(data.hourly);
+    renderDaily(data.daily);
+    showDashboard();
+  }
+
+  function renderHourly(hourly) {
+    const list = document.getElementById("hourly-forecast");
+    const currentHour = new Date(latestWeather.data.current.time).getTime();
+    const start = hourly.time.findIndex((time) => new Date(time).getTime() >= currentHour);
+    const entries = hourly.time.slice(Math.max(start, 0), Math.max(start, 0) + 8);
+    list.replaceChildren(...entries.map((time, index) => {
+      const i = Math.max(start, 0) + index;
+      const [description, icon] = weatherFor(hourly.weather_code[i]);
+      const item = document.createElement("div");
+      item.className = "hour-item";
+      item.innerHTML = `<span class="hour-time"></span><span class="hour-icon" aria-hidden="true"></span><strong class="hour-temp"></strong><span class="hour-rain"></span>`;
+      item.querySelector(".hour-time").textContent = index === 0 ? "الآن" : formatTime(time, { hour: "numeric" });
+      item.querySelector(".hour-icon").textContent = icon;
+      item.querySelector(".hour-icon").title = description;
+      item.querySelector(".hour-temp").textContent = temperature(hourly.temperature_2m[i]);
+      item.querySelector(".hour-rain").textContent = `💧 ${hourly.precipitation_probability[i] ?? 0}%`;
+      return item;
+    }));
+  }
+
+  function renderDaily(daily) {
+    const list = document.getElementById("daily-forecast");
+    list.replaceChildren(...daily.time.map((date, index) => {
+      const [description, icon] = weatherFor(daily.weather_code[index]);
+      const item = document.createElement("div");
+      item.className = "day-row";
+      item.innerHTML = `<span class="day-name"></span><span class="day-condition"><span class="day-icon" aria-hidden="true"></span><span class="day-description"></span></span><span class="day-temperatures"><strong></strong><span></span></span>`;
+      item.querySelector(".day-name").textContent = index === 0 ? "اليوم" : formatTime(`${date}T12:00`, { weekday: "long" });
+      item.querySelector(".day-icon").textContent = icon;
+      item.querySelector(".day-description").textContent = description;
+      item.querySelector(".day-temperatures strong").textContent = temperature(daily.temperature_2m_max[index]);
+      item.querySelector(".day-temperatures span").textContent = temperature(daily.temperature_2m_min[index]);
+      return item;
+    }));
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const query = input.value.trim();
+    if (!query) return;
+    showStatus("جارٍ البحث عن المدينة...");
+    try {
+      const place = await searchCity(query);
+      await loadWeather(place);
+    } catch (error) {
+      showStatus(error.message || "لم نتمكن من البحث عن المدينة.", true);
+    }
   });
 
-  itemsList?.addEventListener("click", (e) => {
-    const btn = e.target.closest(".delete-btn");
-    if (!btn) return;
-    appSettings.items.splice(Number(btn.dataset.index), 1);
-    saveSettings();
-    renderItems();
-    if (typeof showToast === "function") showToast("تم الحذف");
+  unitButton.addEventListener("click", () => {
+    isFahrenheit = !isFahrenheit;
+    unitButton.setAttribute("aria-pressed", String(isFahrenheit));
+    if (latestWeather) renderWeather();
   });
 
-  // تنزيل نسخة احتياطية (fi-br-cloud-download-alt) ومشاركة الرابط (fi-sr-share)
-  document.getElementById("downloadBtn")?.addEventListener("click", () => {
-    const blob = new Blob([JSON.stringify(appSettings, null, 2)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "nova-settings.json";
-    a.click();
+  document.getElementById("location-button").addEventListener("click", () => {
+    if (!navigator.geolocation) {
+      showStatus("الموقع الجغرافي غير مدعوم في هذا المتصفح.", true);
+      return;
+    }
+    showStatus("جارٍ تحديد موقعك...");
+    navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+      await loadWeather({ name: "موقعك الحالي", latitude: coords.latitude, longitude: coords.longitude, country: "" });
+    }, () => showStatus("تعذر الوصول إلى موقعك. تحقق من إذن الموقع أو ابحث عن مدينة.", true), { timeout: 10000, maximumAge: 300000 });
   });
 
-  document.getElementById("shareBtn")?.addEventListener("click", async () => {
-    await navigator.clipboard.writeText(window.location.href);
-    if (typeof showToast === "function") showToast("تم نسخ الرابط");
+  searchCity("Riyadh").then(loadWeather).catch(() => {
+    showStatus("اكتب اسم مدينة لعرض حالة الطقس.");
   });
-
-  document.getElementById("clearTempBtn")?.addEventListener("click", () => {
-    appSettings.items = [];
-    saveSettings();
-    renderItems();
-    if (typeof showToast === "function") showToast("تم مسح القائمة");
-  });
-
-})(); // <-- نهاية ملف script.js الحالي لديك
+})();
