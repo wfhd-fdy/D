@@ -393,3 +393,234 @@ button, a { -webkit-tap-highlight-color: transparent; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+/* ==========================================
+   تنسيق زر الثلاث خطوط والقائمة الجانبية (نوفا)
+   ========================================== */
+i.fi {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+/* زر الثلاث خطوط العائم في زاوية الشاشة */
+.nova-menu-trigger {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 80;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.75);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #f8fafc;
+  font-size: 1.25rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: 0.25s;
+}
+
+.nova-menu-trigger:hover {
+  border-color: #38bdf8;
+  box-shadow: 0 0 15px rgba(56, 189, 248, 0.35);
+}
+
+/* الخلفية المعتمة عند فتح القائمة */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(3px);
+  opacity: 0;
+  visibility: hidden;
+  transition: 0.3s;
+  z-index: 90;
+}
+
+.overlay.active {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* القائمة الجانبية الزجاجية */
+.drawer {
+  position: fixed;
+  top: 0;
+  right: -360px;
+  width: 330px;
+  max-width: 88vw;
+  height: 100vh;
+  background: rgba(15, 23, 42, 0.94);
+  backdrop-filter: blur(16px);
+  color: #f8fafc;
+  padding: 1.25rem;
+  border-left: 1px solid rgba(56, 189, 248, 0.25);
+  box-shadow: -8px 0 30px rgba(0, 0, 0, 0.5);
+  transition: right 0.3s ease;
+  z-index: 100;
+  overflow-y: auto;
+}
+
+.drawer.open {
+  right: 0;
+}
+
+.drawer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.title-with-icon {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #38bdf8;
+}
+
+.title-with-icon h2 {
+  font-size: 1.15rem;
+  color: #f8fafc;
+}
+
+.icon-btn {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 1.15rem;
+  cursor: pointer;
+  padding: 0.4rem;
+  border-radius: 8px;
+}
+
+.icon-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.section-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #94a3b8;
+  margin: 1.25rem 0 0.65rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.15);
+}
+
+.menu-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.menu-action {
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: #e2e8f0;
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  cursor: pointer;
+  text-align: right;
+  transition: 0.2s;
+}
+
+.menu-action i {
+  font-size: 1.1rem;
+  color: #38bdf8;
+}
+
+.menu-action:hover {
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.menu-action.danger,
+.menu-action.danger i {
+  color: #f87171;
+}
+
+.menu-action.danger:hover {
+  background: rgba(248, 113, 113, 0.12);
+}
+
+/* الإضافة والحذف */
+.add-item-box {
+  display: flex;
+  gap: 0.45rem;
+  margin-bottom: 0.65rem;
+}
+
+.add-item-box input {
+  flex: 1;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.7);
+  color: #f8fafc;
+  outline: none;
+}
+
+.add-btn {
+  background: #0284c7;
+  color: #ffffff;
+  border: none;
+  padding: 0 0.85rem;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 1rem;
+}
+
+.items-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.items-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.5rem 0.75rem;
+  background: rgba(30, 41, 59, 0.65);
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.delete-btn {
+  background: transparent;
+  border: none;
+  color: #f87171;
+  cursor: pointer;
+  font-size: 0.95rem;
+}
+
+.setting-item.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.85rem;
+}
+
+.label-icon {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.label-icon i {
+  color: #38bdf8;
+}
+
