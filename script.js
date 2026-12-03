@@ -109,5 +109,59 @@
     appSettings = { ...defaultSettings };
     if (typeof showToast === "function") showToast("تم تنظيف البيانات بنجاح");
   });
+  // عرض وإضافة وحذف المهام (fi-br-add & fi-br-trash)
+  const itemsList = document.getElementById("itemsList");
+  const newItemInput = document.getElementById("newItemInput");
+
+  function renderItems() {
+    if (!itemsList) return;
+    itemsList.innerHTML = "";
+    (appSettings.items || []).forEach((text, index) => {
+      const li = document.createElement("li");
+      li.innerHTML = `<span>${text}</span><button type="button" class="delete-btn" data-index="${index}"><i class="fi fi-br-trash"></i></button>`;
+      itemsList.appendChild(li);
+    });
+  }
+  renderItems();
+
+  document.getElementById("addItemBtn")?.addEventListener("click", () => {
+    const val = newItemInput?.value.trim();
+    if (!val) return;
+    appSettings.items.push(val);
+    saveSettings();
+    newItemInput.value = "";
+    renderItems();
+    if (typeof showToast === "function") showToast("تمت الإضافة");
+  });
+
+  itemsList?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".delete-btn");
+    if (!btn) return;
+    appSettings.items.splice(Number(btn.dataset.index), 1);
+    saveSettings();
+    renderItems();
+    if (typeof showToast === "function") showToast("تم الحذف");
+  });
+
+  // تنزيل نسخة احتياطية (fi-br-cloud-download-alt) ومشاركة الرابط (fi-sr-share)
+  document.getElementById("downloadBtn")?.addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(appSettings, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "nova-settings.json";
+    a.click();
+  });
+
+  document.getElementById("shareBtn")?.addEventListener("click", async () => {
+    await navigator.clipboard.writeText(window.location.href);
+    if (typeof showToast === "function") showToast("تم نسخ الرابط");
+  });
+
+  document.getElementById("clearTempBtn")?.addEventListener("click", () => {
+    appSettings.items = [];
+    saveSettings();
+    renderItems();
+    if (typeof showToast === "function") showToast("تم مسح القائمة");
+  });
 
 })(); // <-- نهاية ملف script.js الحالي لديك
