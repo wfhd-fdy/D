@@ -1,16 +1,16 @@
-const SETTINGS_KEY = "nova_startpage_settings";
+const SETTINGS_KEY = "samaa_weather_settings";
 
 const DEFAULT_SETTINGS = {
   darkMode: true,
-  searchEngine: "https://brave.com",
-  showQuickLinks: true,
-  items: [], // للمهام أو الروابط المفضلة
+  trackingProtection: false,
+  isFahrenheit: false,
+  lastCity: "Makkah",
+  dir: "rtl",
 };
 
-export const NovaSettings = {
+window.NovaSettings = {
   data: { ...DEFAULT_SETTINGS },
 
-  // تحميل الإعدادات المحفوظة عند فتح صفحة البداية
   init() {
     try {
       const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY));
@@ -24,36 +24,56 @@ export const NovaSettings = {
     return this.data;
   },
 
-  // تحديث أي إعداد وحفظه فوراً
   set(key, value) {
     this.data[key] = value;
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.data));
     this.apply();
   },
 
-  // تطبيق الإعدادات على الواجهة
   apply() {
-    document.body.classList.toggle("dark", this.data.darkMode);
+    document.body.classList.toggle("light-theme", !this.data.darkMode);
+    document.documentElement.dir = this.data.dir;
 
-    const darkToggle = document.getElementById("darkModeToggle");
-    if (darkToggle) darkToggle.checked = this.data.darkMode;
+    const card = document.getElementById("tracking-card");
+    const status = document.getElementById("tracking-status");
+    const icon = document.getElementById("tracking-icon");
+    if (card && status && icon) {
+      const active = this.data.trackingProtection;
+      card.classList.toggle("active", active);
+      status.textContent = active ? "مفعلة (تم حظر المتتبعات)" : "غير مفعلة";
+      icon.classList.replace(active ? "fi-br-add" : "fi-br-check", active ? "fi-br-check" : "fi-br-add");
+    }
   },
 
-  // تنظيف قاعدة البيانات وإعادة الضبط (fi-ts-database-cleaning)
   reset() {
     localStorage.removeItem(SETTINGS_KEY);
-    this.data = { ...DEFAULT_SETTINGS, items: [] };
+    this.data = { ...DEFAULT_SETTINGS };
     this.apply();
   },
 
-  // تنزيل نسخة احتياطية من إعدادات نوفا (fi-br-cloud-download-alt)
   downloadBackup() {
     const blob = new Blob([JSON.stringify(this.data, null, 2)], {
       type: "application/json",
     });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "nova-settings-backup.json";
+    a.download = "samaa-settings-backup.json";
     a.click();
   },
+
+  importBackup(file, callback) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const parsed = JSON.parse(e.target.result);
+        this.data = { ...DEFAULT_SETTINGS, ...parsed };
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.data));
+        this.apply();
+        if (callback) callback(true);
+      } catch {
+        if (callback) callback(false);
+      }
+    };
+    reader.readAsText(file);
+  }
 };
