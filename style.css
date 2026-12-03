@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
+@import url('https://googleapis.com');
 
 :root {
   color-scheme: dark;
@@ -118,3 +118,24 @@ footer { margin-top: 22px; color: #77869b; text-align: center; font-size: 11px; 
   .metric-icon { font-size: 17px; }
   .metric strong { font-size: 12px; }
 }
+
+/* --- إضافات أنظمة الإعدادات والخيارات --- */
+body.light-theme { color-scheme: light; color: #101a2d; background: #eef2f7; --muted: #526075; --line: rgba(16, 26, 45, .12); }
+body.light-theme .panel { background: rgba(255, 255, 255, .92); }
+body.light-theme .brand, body.light-theme .search input { color: #101a2d; }
+body.light-theme .search, body.light-theme .icon-button, body.light-theme .unit-button { background: rgba(255, 255, 255, .85); color: #101a2d; }
+body.light-theme .hour-item { background: rgba(16, 26, 45, .04); }
+body.light-theme .condition, body.light-theme .feels-like strong { color: #24334d; }
+
+.icon-button i { font-size: 17px; display: inline-flex; }
+.modal-backdrop { position: fixed; inset: 0; background: rgba(7, 12, 22, .75); backdrop-filter: blur(6px); display: grid; place-items: center; padding: 20px; z-index: 100; }
+.settings-box { width: min(440px, 100%); padding: 22px; }
+.settings-box h2 { display: flex; align-items: center; gap: 8px; }
+.setting-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border: 1px solid var(--line); border-radius: 13px; margin-bottom: 15px; background: rgba(255, 255, 255, .03); transition: .25s; }
+.setting-row.active { border-color: #34d399; background: rgba(52, 211, 153, .1); }
+.setting-info { display: flex; align-items: center; gap: 12px; }
+.setting-info i { font-size: 22px; color: #34d399; }
+.setting-info strong { display: block; font-size: 14px; }
+.setting-info span { font-size: 12px; color: var(--muted); }
+.tools-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-bottom: 16px; }
+.tool-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 13px 6px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, .03); cursor: pointer; font-size: 12px; transition: .2s; }
