@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>كوكب الأرض - رموز برمجية</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson-client/3.1.0/topojson-client.min.js"></script>
+<style>
+  :root {
+    --bg: #050a06;
+    --fg: #39ff88;
+    --hi: #d7ffe6;
+    --line: #1f8a50;
+    --panel: rgba(4, 16, 8, 0.96);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: "Courier New", Consolas, monospace;
+  }
+  canvas#globe {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    cursor: grab;
+    touch-action: none;
+  }
+  canvas#globe.dragging { cursor: grabbing; }
+  .hud {
+    position: fixed;
+    top: 14px;
+    left: 14px;
+    right: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+    font-size: 13px;
+  }
+  .hud .title { font-size: 16px; color: var(--hi); }
+  .hud .hint { opacity: 0.6; margin-top: 4px; }
+  .btns { display: flex; gap: 8px; pointer-events: auto; }
+  button {
+    background: transparent;
+    color: var(--fg);
+    border: 1px solid var(--line);
+    padding: 7px 12px;
+    font: inherit;
+    cursor: pointer;
+    border-radius: 4px;
+  }
+  button:hover { background: rgba(57, 255, 136, 0.12); }
+  #panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    height: 100%;
+    width: min(94vw, 580px);
+    background: var(--panel);
+    border-left: 1px solid var(--line);
+    transform: translateX(100%);
+    transition: transform 0.3s ease;
+    display: flex;
+    flex-direction: column;
+    padding: 16px;
+    gap: 12px;
+    z-index: 5;
+  }
+  #panel.open { transform: translateX(0); }
+  #panel h2 { margin: 0; font-size: 15px; color: var(--hi); }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  input[type=search] {
+    flex: 1;
+    min-width: 150px;
+    background: #021008;
+    color: var(--fg);
+    border: 1px solid var(--line);
+    padding: 7px;
+    font: inherit;
+    border-radius: 4px;
+  }
+  label { font-size: 13px; }
+  #mapwrap {
+    flex: 1;
+    min-height: 220px;
+    border: 1px solid var(--line);
+    background: #02100a;
+    position: relative;
+  }
+  #mapwrap svg { width: 100%; height: 100%; display: block; }
+  .country {
+    fill: #0f3d24;
+    stroke: #1f8a50;
+    stroke-width: 0.4;
+    cursor: pointer;
+    transition: fill 0.15s;
+  }
+  .country:hover { fill: #1f8a50; }
+  .country.sel { fill: #7dffb0; }
+  #info { font-size: 13px; min-height: 40px; color: var(--hi); line-height: 1.6; }
+  #status { font-size: 12px; opacity: 0.6; }
+</style>
+</head>
+<body>
+
+<canvas id="globe"></canvas>
+
+<div class="hud">
+  <div>
+    <div class="title">// earth.render()</div>
+    <div class="hint">اسحب للتدوير • افتح الإعدادات لاستعراض الدول</div>
+  </div>
+  <div class="btns">
+    <button id="toggle">إيقاف</button>
+    <button id="settingsBtn">⚙ الإعدادات</button>
+  </div>
+</div>
+
+<div id="panel">
+  <div class="row">
+    <h2>// settings.map</h2>
+    <button class="close" id="closePanel">إغلاق ✕</button>
+  </div>
+  <div class="row">
+    <input type="search" id="search" placeholder="ابحث باسم الدولة بالإنجليزية، مثل: Egypt">
+  </div>
+  <div id="info">اختر دولة من الخريطة لتدوير الكوكب نحوها.</div>
+  <div id="mapwrap"></div>
+  <div id="status">جارٍ تحميل بيانات الدول...</div>
+</div>
+
+<script>
+(async () => {
+  const canvas = document.getElementById("globe");
+  const ctx = canvas.getContext("2d");
+  const toggleBtn = document.getElementById("toggle");
+  const settingsBtn = document.getElementById("settingsBtn");
+  const closePanel = document.getElementById("closePanel");
+  const panel = document.getElementById("panel");
+  const info = document.getElementById("info");
+  const status = document.getElementById("status");
+  const search = document.getElementById("search");
+  const mapwrap = document.getElementById("mapwrap");
+
+  const DEG = Math.PI / 180;
+  const N = 2200;
+  const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+  const CODE_LAND = ["1", "1", "0"];
+  const CODE_SEA = ["0", "0", "1"];
+
+  // ----- النقاط على الكرة -----
+  const points = [];
+  for (let i = 0; i < N; i++) {
+    const y = 1 - (2 * (i + 0.5)) / N;
+    const r = Math.sqrt(1 - y * y);
+    const theta = GOLDEN * i;
+    const x = Math.cos(theta) * r;
+    const z = Math.sin(theta) * r;
+    const lat = Math.asin(y) / DEG;
+    const lon = Math.atan2(x, z) / DEG;
+    points.push({
+      x, y, z, lat, lon,
+      land: false,
+      ch: CODE_SEA[Math.floor(Math.random() * CODE_SEA.length)],
+      country: null
+    });
+  }
+
+  // ----- بيانات الدول -----
+  let features = [];
+  try {
+    const world = await d3.json("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json");
+    features = topojson.feature(world, world.objects.countries).features;
+    features.sort((a, b) => a.properties.name.localeCompare(b.properties.name));
+
+    for (const p of points) {
+      for (let i = 0; i < features.length; i++) {
+        if (d3.geoContains(features[i], [p.lon, p.lat])) {
+          p.land = true;
+          p.country = i;
+          p.ch = CODE_LAND[Math.floor(Math.random() * CODE_LAND.length)];
+          break;
+        }
+      }
+    }
+    status.textContent = `تم تحميل ${features.length} دولة`;
+    buildMap();
+  } catch (e) {
+    status.textContent = "تعذر تحميل بيانات الخريطة. تحقق من الاتصال بالإنترنت.";
+  }
+
+  // ----- الحالة -----
+  let w = 0, h = 0, dpr = 1, cx = 0, cy = 0, R = 0;
+  let rot = 0, tilt = 0.3;
+  let rotTarget = null, tiltTarget = null;
+  let autoSpeed = 0.0025;
+  let running = true;
+  let dragging = false;
+  let lastX = 0, lastY = 0;
+  let selected = null;
+  let downX = 0, downY = 0;
+
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cx = w / 2;
+    cy = h / 2;
+    R = Math.min(w, h) * 0.38;
+  }
+
+  function project(p) {
+    // دوران حول المحور الرأسي
+    const c = Math.cos(rot), s = Math.sin(rot);
+    const x1 = p.x * c + p.z * s;
+    const z1 = -p.x * s + p.z * c;
+    // ميل حول المحور الأفقي
+    const ct = Math.cos(tilt), st = Math.sin(tilt);
+    const y2 = p.y * ct - z1 * st;
+    const z2 = p.y * st + z1 * ct;
+    return { sx: cx + x1 * R, sy: cy - y2 * R, z: z2 };
+  }
+
+  function drawBackground() {
+    const g = ctx.createRadialGradient(cx, cy, R * 0.8, cx, cy, R * 1.4);
+    g.addColorStop(0, "rgba(57, 255, 136, 0.10)");
+    g.addColorStop(1, "rgba(57, 255, 136, 0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * 1.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawGlyphs() {
+    // وميض كل 0.2 ثانية: يتلاشى ثم يعود
+    const phase = (performance.now() % 200) / 200;
+    const flicker = 0.35 + 0.65 * (1 - phase);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const p of points) {
+      const s = project(p);
+      const front = s.z > 0;
+      const depth = (s.z + 1) / 2;
+      const isSel = selected !== null && p.country === selected;
+
+      if (p.land) {
+        // اليابسة: نقاط واضحة بدون أرقام لتظهر الأشكال بوضوح أثناء الدوران
+        const a = front ? (0.6 + depth * 0.4) * flicker : 0.12;
+        ctx.fillStyle = isSel
+          ? `rgba(215, 255, 230, ${Math.min(1, a + 0.2)})`
+          : `rgba(120, 255, 170, ${a})`;
+        ctx.beginPath();
+        ctx.arc(s.sx, s.sy, front ? 1.8 + depth * 1.2 : 1, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // المحيطات: أرقام خافتة
+        const a = front ? (0.15 + depth * 0.3) * flicker : 0.04;
+        ctx.font = `${6 + depth * 2}px "Courier New", monospace`;
+        ctx.fillStyle = `rgba(57, 255, 136, ${a})`;
+        ctx.fillText(p.ch, s.sx, s.sy);
+      }
+    }
+  }
+
+  function drawRim() {
+    ctx.strokeStyle = "rgba(57, 255, 136, 0.25)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R + 6, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  function shortest(a, b) {
+    let d = b - a;
+    return Math.atan2(Math.sin(d), Math.cos(d));
+  }
+
+  function frame() {
+    ctx.clearRect(0, 0, w, h);
+    drawBackground();
+    drawRim();
+    drawGlyphs();
+
+    if (rotTarget !== null) {
+      rot += shortest(rot, rotTarget) * 0.08;
+      tilt += (tiltTarget - tilt) * 0.08;
+      if (Math.abs(shortest(rot, rotTarget)) < 0.002) {
+        rotTarget = null;
+        tiltTarget = null;
+      }
+    } else if (running && !dragging) {
+      rot += autoSpeed;
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function focusOn(index) {
+    const f = features[index];
+    const [lon, lat] = d3.geoCentroid(f);
+    rotTarget = -lon * DEG;
+    tiltTarget = Math.atan(Math.sin(lat * DEG)) * 0.9;
+    selected = index;
+    info.innerHTML = `<b>${f.properties.name}</b><br>الإحداثيات التقريبية: ${lat.toFixed(1)}°، ${lon.toFixed(1)}°`;
+    highlightMap();
+  }
+
+  // ----- التفاعل مع الكوكب -----
+  canvas.addEventListener("pointerdown", e => {
+    dragging = true;
+    rotTarget = null;
+    lastX = downX = e.clientX;
+    lastY = downY = e.clientY;
+    canvas.classList.add("dragging");
+    canvas.setPointerCapture(e.pointerId);
+  });
+
+  canvas.addEventListener("pointermove", e => {
+    if (!dragging) return;
+    rot += (e.clientX - lastX) * 0.005;
+    tilt = Math.max(-1.3, Math.min(1.3, tilt + (e.clientY - lastY) * 0.004));
+    lastX = e.clientX;
+    lastY = e.clientY;
+  });
+
+  canvas.addEventListener("pointerup", e => {
+    dragging = false;
+    canvas.classList.remove("dragging");
+    // نقرة قصيرة: اختيار دولة تحت المؤشر
+    if (Math.hypot(e.clientX - downX, e.clientY - downY) < 5) {
+      pickCountry(e.clientX, e.clientY);
+    }
+  });
+
+  canvas.addEventListener("pointercancel", () => {
+    dragging = false;
+    canvas.classList.remove("dragging");
+  });
+
+  function pickCountry(mx, my) {
+    let best = null, bestZ = 0;
+    for (const p of points) {
+      if (!p.land) continue;
+      const s = project(p);
+      if (s.z <= 0) continue;
+      if (Math.hypot(s.sx - mx, s.sy - my) < 6 && s.z > bestZ) {
+        best = p;
+        bestZ = s.z;
+      }
+    }
+    if (best && best.country !== null) focusOn(best.country);
+  }
+
+  // ----- الأزرار -----
+  toggleBtn.addEventListener("click", () => {
+    running = !running;
+    toggleBtn.textContent = running ? "إيقاف" : "تشغيل";
+  });
+
+  settingsBtn.addEventListener("click", () => panel.classList.toggle("open"));
+  closePanel.addEventListener("click", () => panel.classList.remove("open"));
+
+  // ----- خريطة الإعدادات -----
+  let svg = null, paths = null, projection = null;
+
+  function buildMap() {
+    const width = mapwrap.clientWidth || 500;
+    const height = mapwrap.clientHeight || 260;
+    projection = d3.geoEquirectangular().fitSize([width, height], { type: "Sphere" });
+    const path = d3.geoPath(projection);
+
+    svg = d3.select(mapwrap).append("svg")
+      .attr("viewBox", `0 0 ${width} ${height}`)
+      .attr("preserveAspectRatio", "xMidYMid meet");
+
+    paths = svg.selectAll("path")
+      .data(features)
+      .join("path")
+      .attr("class", "country")
+      .attr("d", path)
+      .on("click", (e, f) => focusOn(features.indexOf(f)))
+      .append("title")
+      .text(f => f.properties.name);
+
+    highlightMap();
+  }
+
+  function highlightMap() {
+    if (!svg) return;
+    svg.selectAll("path.country")
+      .classed("sel", (f, i) => i === selected);
+  }
+
+  search.addEventListener("input", () => {
+    const q = search.value.trim().toLowerCase();
+    if (!q) return;
+    const idx = features.findIndex(f => f.properties.name.toLowerCase().includes(q));
+    if (idx !== -1) focusOn(idx);
+  });
+
+  window.addEventListener("resize", () => {
+    resize();
+  });
+
+  resize();
+  requestAnimationFrame(frame);
+})();
+</script>
+
+</body>
+</html>
